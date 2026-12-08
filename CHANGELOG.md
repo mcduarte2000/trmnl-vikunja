@@ -2,7 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] - 2026-12-08
+## [Unreleased]
+
+### Documentation
+- Documented the release process (dual remotes `origin` + `internal`, tagging, Forgejo API label/release, GitHub `gh` CLI label/release, version-from-CHANGELOG convention) in `docs/trmnlp-reference.md` § "Release process"; `AGENTS.md` scope discipline points to it.
+
+## [v1.2.10] - 2026-12-08
 
 ### Fix
 - API failures now render a proper error instead of a misleading empty state. Previously a 401 (expired/invalid token) made the views poll return Vikunja's error envelope, so Kanban View showed "No Kanban view is available for the selected project" and Task View showed "No tasks found". `src/transform.js` now detects error envelopes (`{code, message}`, code 11 = token missing/malformed/expired) and empty payloads (unreachable instance) in the polled `IDX_N` responses and returns `api_error`/`api_error_title`; all four frames in both view modes render a shared `api_error_block` (label--error chip + "Cannot load Vikunja" + actionable message, e.g. "update the Vikunja API Token in the plugin settings"). The token value is never rendered.

@@ -156,6 +156,49 @@ The `lint` job gates every pull request — `trmnlp lint` exits non-zero on issu
 
 > **Make sure `src/settings.yml` has an `id`.** `trmnlp push` updates the plugin with that id; without one it creates a *new* plugin on every run. Projects made with `trmnlp clone` or `trmnlp pull` already have it.
 
+## Release process
+
+Version numbers come from `CHANGELOG.md` (top section). The repo has two remotes and they are kept parallel:
+
+| Remote | URL | Purpose |
+| --- | --- | --- |
+| `origin` | https://github.com/mcduarte2000/trmnl-vikunja | public GitHub repo |
+| `internal` | https://git.miguelduarte.eu/miguel/trmnl-vikunja.git | internal Forgejo |
+
+Release steps (v1.2.10 as the example):
+
+1. Finish work on `main`, then run the validation suite (`node --check src/transform.js`, settings YAML check, `trmnlp lint`, `git diff --check`) and the Docker smoke tests (`docs/testing.md` §3).
+2. Commit on `main`. If `origin/main` has moved (e.g. TRMNL-sync bot commits), merge it first — pushes to either remote must be fast-forward, never force.
+3. Tag and push to **both** remotes:
+
+   ```sh
+   git tag v1.2.10 <commit>
+   git push internal main v1.2.10
+   git push origin main v1.2.10
+   ```
+
+4. Forgejo — create label + release via its API (token from the OS keychain via `git credential fill`; never print or commit it):
+
+   ```sh
+   POST /api/v1/repos/miguel/trmnl-vikunja/labels    {"name":"v1.2.10","color":"2da44e","description":"..."}
+   POST /api/v1/repos/miguel/trmnl-vikunja/releases  {"tag_name":"v1.2.10","name":"v1.2.10","body":"<CHANGELOG section>","draft":false}
+   ```
+
+5. GitHub — prefer the `gh` CLI (authenticated as the repo owner, avoids handling raw tokens):
+
+   ```sh
+   gh label create v1.2.10 --repo mcduarte2000/trmnl-vikunja --color 2da44e --description "..."
+   gh release create v1.2.10 --repo mcduarte2000/trmnl-vikunja --title "v1.2.10" --notes-file notes.md
+   ```
+
+6. Rename the CHANGELOG `[Unreleased]` section to `[vX.Y.Z] - <date>` (same or follow-up commit).
+
+Notes:
+
+- Read operations on the public GitHub repo need no token; writes do (`gh` preferred over raw API tokens).
+- GitHub releases require the tag to exist first (push the tag before `gh release create` / the releases API, otherwise it returns "Validation Failed").
+- If a version was documented in the CHANGELOG but never tagged (v1.2.9 was), fold it into the next release's notes.
+
 ## Installing via RubyGems
 
 Prerequisites:

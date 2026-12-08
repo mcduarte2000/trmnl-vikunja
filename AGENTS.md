@@ -106,3 +106,5 @@ For interactive smoke tests with the user, use the named Docker container `vikun
 ## Scope discipline
 
 Do not commit changes, create branches, or modify unrelated user work unless explicitly requested. Never use destructive Git commands to discard existing changes.
+
+Two remotes are configured and kept parallel: `origin` (public GitHub) and `internal` (Forgejo at git.miguelduarte.eu). Push `main` and tags to both, fast-forward only. The full release procedure (tag, label, release on both) is in `docs/trmnlp-reference.md` § "Release process".
