@@ -26,11 +26,13 @@ The preview is served at `http://127.0.0.1:4567/` (the `trmnlp serve` default). 
 
 #### Configuration note
 
-The plugin relies on the **`base_url`** variable to build the polling URL. **Do not use a hard‑coded URL**; instead ensure that `base_url` does **not** contain a trailing slash. The polling URL is constructed as:
+The plugin relies on the **`base_url`** variable to build the polling URLs. **Do not use a hard‑coded URL**; instead ensure that `base_url` does **not** contain a trailing slash. The polling URLs are constructed as two line-break separated endpoints:
 
 ```yaml
-polling_url: "{{ base_url }}/api/v1/tasks"
+polling_url: "{{ base_url }}/api/v1/projects/{{ project_id }}/tasks\n{{ base_url }}/api/v1/projects/{{ project_id }}/views"
 ```
+
+The first URL fetches the flat task list; the second fetches the project views (used by Kanban View to resolve buckets without an extra in-transform API call).
 
 If `base_url` ends with a slash (e.g., `https://vikunja.miguelduarte.net/`) the resulting URL will contain a double slash (`//api/...`) which can cause the request to hit the Vikunja web front‑end instead of the API, leading to HTML responses and subsequent 401 errors. Set `base_url` to the plain domain, for example:
 

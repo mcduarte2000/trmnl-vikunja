@@ -42,25 +42,54 @@ Each must return **HTTP 200**. Save each response to a file and assert:
 - `grep -c "requires a project\|configuration message\|kanban_error" <file>` is `0` when configured correctly.
 - The title bar carries the project filter: `grep -o 'data-project-filter="[^"]*"' <file>` reflects the configured `project_id` (or the value the template expects).
 
-## 3. Starting a clean preview (IMPORTANT)
+## 3. Smoke testing in the Docker container (IMPORTANT)
 
-The preview server (`trmnlp serve`) loads `src/*.liquid`, `src/transform.js`, and `.trmnlp.yml` at startup and caches them in memory. It listens on `127.0.0.1:4567` when run from the gem; the `bin/trmnlp` Docker wrapper publishes the same host port (`4567:4567`).
+This is the standard way to smoke-test the plugin interactively. The `trmnl/trmnlp:latest` image runs `trmnlp serve` with the working tree mounted, so the latest `src/` + `.trmnlp.yml` are served live.
 
-- **Do NOT** reuse a server started before your edits — it still runs the old transform/config and will produce false errors.
-- To restart the server:
+The preview server loads `src/*.liquid`, `src/transform.js`, and `.trmnlp.yml` at startup and caches them in memory, so **after any edit to those files, restart the container** — do not reuse a running one, it will serve stale code.
+
+### Start
 
 ```sh
-# stop the stale container (find its PID first)
-ps aux | grep -i trmnlp | grep -v grep
-kill <PID>
-
-# start a fresh one in the background
-cd "/Users/miguelduarte/Documents/AI Projects/TRMNL Vikunja" && \
-  docker run --rm -v "$PWD:/plugin" -w /plugin -p 4567:4567 \
-    --entrypoint /app/bin/trmnlp trmnl/trmnlp serve
+cd "$(git rev-parse --show-toplevel)"   # project root
+docker stop vikunja-trmnl-smoke 2>/dev/null; docker rm -f vikunja-trmnl-smoke 2>/dev/null
+docker run -d --name vikunja-trmnl-smoke \
+  -v "$PWD:/plugin" -w /plugin -p 4567:4567 \
+  --entrypoint /app/bin/trmnlp trmnl/trmnlp serve --bind 0.0.0.0 --port 4567
 ```
 
-- Confirm the startup log fetches the configured project, e.g. `GET https://<host>/api/v1/projects/3/tasks — 200`. That line proves the server read the expected `project_id`/`polling_url`.
+`--bind 0.0.0.0` is required so the published port forwards into the container. Then open the routes from §2 at `http://localhost:4567/...` (e.g. `/full`, `/quadrant`, `/data`).
+
+### Verify the API connection
+
+```sh
+docker logs vikunja-trmnl-smoke | grep "GET https"
+```
+
+Expect `GET https://<host>/api/v1/projects/<id>/tasks — 200` and the same for `/views`. A `— 401` means the `api_token` (or Cloudflare Access credentials) in `.trmnlp.yml` is invalid/expired; fix the config and `docker restart vikunja-trmnl-smoke`. With a 401 the views render the graceful error state ("Kanban unavailable" in Kanban View), which is itself a valid smoke check of the error path.
+
+### Restart after edits
+
+```sh
+docker restart vikunja-trmnl-smoke
+```
+
+### Non-HTTP checks (inside the container)
+
+Useful when direct HTTP probing is restricted — renders/lints without touching the network port:
+
+```sh
+docker exec -w /plugin vikunja-trmnl-smoke /app/bin/trmnlp lint    # ✓ All checks passed!
+docker exec -w /plugin vikunja-trmnl-smoke /app/bin/trmnlp build   # writes /plugin/_build/*.html
+```
+
+Then inspect `_build/full.html`, `_build/half_horizontal.html`, `_build/half_vertical.html`, `_build/quadrant.html` on the host: each must contain the `title_bar`, show no Liquid errors, and show the expected state (populated board/list, empty state, or the graceful "Kanban unavailable" message).
+
+### Stop
+
+```sh
+docker stop vikunja-trmnl-smoke
+```
 
 ## 4. Task View regression checks
 
@@ -89,6 +118,16 @@ Configure `view_mode: "kanban"` with a valid `project_id` and verify:
 - [ ] Spacing exists between a column header and its first task, and between task rows.
 - [ ] Completed tasks remain distinguishable from active (semantic `label--success` handling).
 - [ ] With no `project_id`, the render shows a clear configuration message and does **not** silently fall back to Task View.
+
+## 5b. API error regression checks
+
+Temporarily set an invalid `api_token` (or an unreachable `base_url`) in `.trmnlp.yml`, restart the container, and verify in **both view modes on all four frames**:
+
+- [ ] Invalid/expired token (Vikunja 401, code 11): frames show the authentication error (`label--error` chip + "token is missing, malformed, or expired" + suggestion to update the API Token) — **not** "No Kanban view is available" and **not** "No tasks found".
+- [ ] The rendered error never contains the token value.
+- [ ] Unreachable `base_url`: frames show the "not accessible" error naming the configured instance URL.
+- [ ] Other API error codes render `Vikunja API error (code N): <message>`.
+- [ ] After restoring a valid token and restarting, normal rendering resumes.
 - [ ] Quadrant in landscape mode: column headers, due dates, assignees, and priority metadata are hidden.
 
 ## 6. Filter regression checks (Per-Filter)

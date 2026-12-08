@@ -4,3 +4,5 @@ _build/
 .vscode/
 bin/
 .kilo/
+.DS_Store
+.smbdelete*

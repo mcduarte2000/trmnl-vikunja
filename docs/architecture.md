@@ -110,7 +110,7 @@ The flat task list and project views are fetched upstream by the TRMNL runtime u
 
 - For Kanban View, the transform uses the pre‑fetched project views to find the kanban view, then fetches the bucket tasks from `<base_url>/api/v1/projects/{id}/views/{kanbanViewId}/tasks` with a 3 s client‑side timeout. This is the only inline network call in Kanban mode, so the 5 s transform window is rarely exceeded.
 - `src/transform.js` does not re-poll the task‑list endpoint. Build request headers directly from the resolved configured values: `Authorization: Bearer <api_token>` and Cloudflare Access headers when the credentials are configured. Never parse the raw `polling_headers` string, because it still contains Liquid placeholders like `{{ api_token }}`.
-- Treat non-2xx responses as errors and surface a clear message (a 401 produces an authentication-specific error).
+- Treat non-2xx responses as errors and surface a clear message (a 401 produces an authentication-specific error). Like the hosted TRMNL service, a non-2xx **response body still reaches the transform** inside `IDX_N`, so detect Vikunja error envelopes (`{ "code": <n>, "message": "..." }`, e.g. code 11 = invalid/expired token) and empty objects (fetch failed entirely) in the polled payloads and turn them into a top-level `api_error` instead of an empty task list or "no Kanban view".
 - If the API cannot supply view or bucket metadata, return an explicit unavailable-board state rather than falling back to Task View.
 
 #### Filter pipeline
@@ -158,6 +158,22 @@ Kanban View returns the bucket columns under `data.buckets` as `[{ id, title, do
 
 On failure, Kanban View returns an empty `data.buckets` with a human-readable `kanban_error`.
 
+### API error contract
+
+When any polled response (`IDX_0`, `IDX_1`, or `data`) is a Vikunja error envelope (`code` + `message`) or an empty object (fetch failed), the transform returns an empty `data` plus:
+
+```js
+{
+  data: [],            // or { buckets: [] } in Kanban View
+  api_error: "Authentication failed — the API token is missing, malformed, or expired. Update the Vikunja API Token in the plugin settings (API code 11).",
+  api_error_title: "Vikunja authentication failed",   // or "Vikunja API error" / "Vikunja API not accessible"
+  kanban_error: <same message as api_error, in Kanban View>,
+  ...
+}
+```
+
+Code 11 (or a message mentioning token/expired/malformed/unauthorized) maps to the authentication message; other codes map to `Vikunja API error (code N): <message>`; empty payloads map to a not-accessible message naming the configured `base_url`. The token value must never appear in any message.
+
 Sorting depends on the active view mode. In Kanban View, sort by priority descending (highest first), then by due date ascending (soonest first). In Task View (Simple List), sort by due date ascending first, then priority descending; tasks without a due date sort after all dated tasks, ordered by priority descending. Apply `tasks_per_view` after all filters and sorting. Preserve task fields needed by the templates, including `title`, `description`, `done`, `percent_done`, `due_date`, `assignees`, `priority`, and `project_id`. Credentials must never appear in the output.
 
 ### Shared presentation: `src/shared.liquid`
@@ -187,8 +203,8 @@ Task View and Kanban View share the same TRMNL frame variants. Task View uses th
 
 Kanban layout rules are frame-specific:
 
-- Full, Half Horizontal, and Quadrant use the Framework 3.3 `columns` system in horizontal flow. The Full frame uses this horizontal flow in **both** orientations (portrait included), matching Half Horizontal. Columns are top-aligned by the framework and adjacent columns use `divider--v stretch-y` so each vertical separator spans the full column height down to the bottom edge.
-- Half Vertical uses the Framework 3.3 `columns` system with `data-overflow-max-cols="1"`, preserving API order from top to bottom. Adjacent columns use `divider--h`.
+- Full (both orientations) and Half Horizontal use horizontal flow: columns are top-aligned and adjacent columns use `divider--v stretch-y` so each vertical separator spans the full column height down to the bottom edge.
+- Half Vertical and Quadrant stack statuses vertically in API order from top to bottom. Adjacent columns use `divider--h`.
 - The column structure must remain visible when a bucket has no tasks.
 - Each Kanban header renders the bucket title followed by the visible task count in parentheses, for example `Doing (3)`.
 - Use Framework 3.3 gap and spacing utilities for header-to-task and task-to-task separation; do not add ad hoc CSS.
@@ -199,10 +215,9 @@ Kanban layout rules are frame-specific:
 
 Compact layouts map meaningful priorities to Framework 3.3 emphasis (`item--emphasis-1/2/3`):
 
-- Urgent (4): `item--emphasis-3`, strongest available emphasis.
-- High (3): `item--emphasis-2`, medium emphasis.
-- Medium (2): `item--emphasis-1`, light emphasis.
-- Low (1) and none: default emphasis (no class).
+- Priority 4–5 (highest / urgent): `item--emphasis-3`, strongest available emphasis.
+- Priority 2–3 (medium / high): `item--emphasis-2`, medium emphasis.
+- Priority 0–1 (none / low): default emphasis (no class).
 
 The mapping must be consistent across all compact layouts.
 

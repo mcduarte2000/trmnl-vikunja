@@ -174,6 +174,10 @@ Task View shows a concise no-task message. Where space permits, it suggests chec
 
 Kanban View shows the board structure if bucket metadata exists, even when all columns are empty.
 
+### API error
+
+When `api_error` is set (API unreachable, or a Vikunja error envelope such as an expired token), **every frame in both view modes** renders the shared `api_error_block` (from `src/shared.liquid`) instead of the task list or board: a Framework `.item` with empty `.meta`, a `label--error` chip showing `api_error_title`, the title "Cannot load Vikunja", and `api_error` as the description. This state takes precedence over empty results, the Kanban board, and the "Kanban unavailable" state. The message must never contain the token.
+
 ### Kanban unavailable
 
 If the selected project has no usable Kanban view or the API cannot provide its bucket data:

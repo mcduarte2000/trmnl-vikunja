@@ -55,6 +55,19 @@ Feature: Connect to Vikunja
     When the plugin processes the response
     Then it reports an error containing the HTTP status
     And it does not render the response as task data
+
+  Scenario: Report an expired or invalid API token
+    Given the Vikunja API returns 401 with a token error body (code 11)
+    When the plugin processes the response
+    Then every frame shows an authentication error explaining the token is missing, malformed, or expired
+    And the error suggests updating the Vikunja API Token in the plugin settings
+    And the rendered message never contains the token value
+
+  Scenario: Report an unreachable API
+    Given the Vikunja instance cannot be reached (network failure, wrong URL)
+    When the plugin processes the empty polled responses
+    Then every frame shows a "not accessible" error naming the configured instance URL
+    And it does not render an empty task list as if the API had returned no tasks
 ```
 
 ## US-002: Filter by completion status
@@ -293,6 +306,12 @@ Feature: Render a Vikunja Kanban board
     When Kanban View is rendered
     Then the plugin shows a clear unavailable-board state
     And it does not silently present Task View as Kanban View
+
+  Scenario: Distinguish an inaccessible API from missing board metadata
+    Given the project views request fails with a Vikunja API error payload
+    When Kanban View is rendered
+    Then it shows the API error message (authentication or not-accessible)
+    And it does not claim the project has no Kanban view
 
   Scenario: Handle an invalid Kanban project selection
     Given Kanban View is selected

@@ -20,7 +20,9 @@
   {%- assign is_portrait = false -%}
 {%- endif -%}
 
-{% if view_mode == "kanban" %}
+{% if api_error != "" %}
+  {{ api_error_block }}
+{% elsif view_mode == "kanban" %}
   {% if kanban_error != "" %}
     <div class="layout layout--col flex--top gap">
       <div class="item">

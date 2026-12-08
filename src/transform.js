@@ -66,6 +66,55 @@ function normalizeViews(input) {
   return [];
 }
 
+/**
+ * Detects a Vikunja API failure among the polled payloads.
+ *
+ * Like the hosted TRMNL service, a non-2xx response body still reaches the
+ * transform: IDX_N holds the parsed error envelope ({ code, message }), and
+ * an empty object when the fetch itself failed (network / not configured).
+ * Returns { title, message } for the first failure found, or null. The
+ * message never contains credentials.
+ */
+function detectApiError(input, config) {
+  const payloads = [];
+  if (input && typeof input === "object") {
+    const idxKeys = Object.keys(input).filter((k) => /^IDX_\d+$/.test(k));
+    if (idxKeys.length > 0) {
+      for (const k of idxKeys.sort()) payloads.push(input[k]);
+    } else {
+      payloads.push(input.data !== undefined ? input.data : input);
+    }
+  }
+
+  // Error envelopes first: { code, message } from the Vikunja API.
+  for (const p of payloads) {
+    if (!p || typeof p !== "object" || Array.isArray(p)) continue;
+    if (typeof p.message === "string" && p.code !== undefined) {
+      if (p.code === 11 || /token|expired|malformed|unauthorized/i.test(p.message)) {
+        return {
+          title: "Authentication failed",
+          message:
+            "The Vikunja API token is missing, malformed, or expired (API code 11). " +
+            "Update the Vikunja API Token in the plugin settings.",
+        };
+      }
+      return { title: "Vikunja API error", message: `API code ${p.code}: ${p.message}` };
+    }
+  }
+  // An empty object means the poll itself failed (unreachable / unconfigured).
+  const allEmpty = payloads.length > 0 && payloads.every(
+    (p) => p && typeof p === "object" && !Array.isArray(p) && Object.keys(p).length === 0
+  );
+  if (allEmpty) {
+    return {
+      title: "Vikunja API not accessible",
+      message: `Could not fetch from ${config.base_url || "the configured instance"}. ` +
+        "Check the instance URL, network connection, and that the API token is configured.",
+    };
+  }
+  return null;
+}
+
 // ── Small helpers ─────────────────────────────────────────────────
 
 /**
@@ -364,6 +413,23 @@ async function transform(input) {
   const normalizedTasks = normalizeTasks(input);
   const views = normalizeViews(input);
 
+  // A failed poll (bad/expired token, unreachable instance) must surface as
+  // an API error — never as an empty task list or "no Kanban view".
+  const apiErr = detectApiError(input, config);
+  if (apiErr) {
+    const kanban = config.view_mode === "kanban";
+    return {
+      ...input,
+      ...promoted,
+      data: kanban ? { buckets: [] } : [],
+      view_mode: kanban ? "kanban" : "task",
+      api_error: apiErr.message,
+      api_error_title: apiErr.title,
+      kanban_error: kanban ? apiErr.message : "",
+      meta: buildMeta([], config),
+    };
+  }
+
   if (config.view_mode === "kanban") {
     try {
       const { buckets, doneBucketId } = await getKanbanBuckets(config, views);
@@ -375,6 +441,8 @@ async function transform(input) {
         ...promoted,
         data: { buckets: kanbanColumns },
         view_mode: "kanban",
+        api_error: "",
+        api_error_title: "",
         kanban_error: "",
         meta: buildMeta(tasks, config),
       };
@@ -384,6 +452,8 @@ async function transform(input) {
         ...promoted,
         data: { buckets: [] },
         view_mode: "kanban",
+        api_error: "",
+        api_error_title: "",
         kanban_error: error.message,
         meta: buildMeta([], config),
       };
@@ -398,6 +468,8 @@ async function transform(input) {
     ...promoted,
     data: tasks.slice(0, limit),
     view_mode: "task",
+    api_error: "",
+    api_error_title: "",
     kanban_error: "",
     meta: buildMeta(tasks.slice(0, limit), config),
   };

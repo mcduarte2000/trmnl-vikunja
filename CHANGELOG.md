@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] - 2026-12-08
+
+### Fix
+- API failures now render a proper error instead of a misleading empty state. Previously a 401 (expired/invalid token) made the views poll return Vikunja's error envelope, so Kanban View showed "No Kanban view is available for the selected project" and Task View showed "No tasks found". `src/transform.js` now detects error envelopes (`{code, message}`, code 11 = token missing/malformed/expired) and empty payloads (unreachable instance) in the polled `IDX_N` responses and returns `api_error`/`api_error_title`; all four frames in both view modes render a shared `api_error_block` (label--error chip + "Cannot load Vikunja" + actionable message, e.g. "update the Vikunja API Token in the plugin settings"). The token value is never rendered.
+
+### Documentation
+- Fixed stale cross-references between docs and code:
+  - `AGENTS.md` View modes: Full portrait is now correctly described as horizontal Kanban (both orientations), matching the code since v1.2.3.
+  - `docs/architecture.md` Display semantics: priority emphasis mapping updated to the 2-tier scheme used since v1.2.8 (priority 4–5 → `item--emphasis-3`, 2–3 → `item--emphasis-2`, 0–1 → none).
+  - `docs/architecture.md` Kanban layout rules: Quadrant no longer grouped with the horizontal frames; it stacks vertically with Half Vertical.
+  - `README.md`: `polling_url` example updated to the actual two-URL project-scoped format introduced in v1.2.9.
+- Added an upstream-verification rule to `AGENTS.md` Technology rules: before implementing any change that uses a Liquid filter, a Framework 3.3 class, or a TRMNL runtime behavior, verify it against `usetrmnl/trmnl-liquid` and `usetrmnl/trmnl-framework` (via Context7 or raw GitHub source).
+- Added `docs/trmnlp-reference.md` § "Choosing a reference source": a token/reach comparison of Context7 (low tokens, scoped snippets), raw GitHub source (higher tokens, full implementation), and web search (variable, prose guides), with a rule of thumb for when to use each.
+- Documented the Docker smoke-test workflow as the standard interactive procedure: `docs/testing.md` §3 now covers starting the named `vikunja-trmnl-smoke` container (`trmnl/trmnlp:latest`, port 4567), verifying the API connection via `docker logs` (expect `— 200`, a `— 401` means the `.trmnlp.yml` token is invalid), restarting after edits (the server caches config/templates at startup), non-HTTP `lint`/`build` checks via `docker exec`, and stopping. `AGENTS.md` "Previewing the app" points to it; `bin/preview` remains the quick per-iteration check. Also removed a stale hardcoded home-directory path from the old §3 instructions.
+
 ## [v1.2.9] - 2026-10-11
 
 ### Fix
