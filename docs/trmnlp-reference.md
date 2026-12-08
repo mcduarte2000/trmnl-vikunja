@@ -262,14 +262,23 @@ These MCP servers provide source-level access to the tools this plugin depends o
 | `trmnl-framework Docs` | usetrmnl/trmnl-framework | Framework 3.x source — CSS utilities, components, layout classes, device profiles |
 | `plugins-docs` | usetrmnl/plugins | Community plugin examples and recipes for pattern reference |
 
+**When the GitMCP server is connected** (in this environment it appears as connector `connector_gitmcp_c06f`), use it directly instead of web search for these repos:
+
+- `search_generic_code({owner, repo, query})` — code search; works best with a single symbol (e.g. `"l_date"` in `usetrmnl/trmnl-liquid` finds `lib/trmnl/liquid/filters.rb`). Pages of 30 results.
+- `search_generic_documentation({owner, repo, query})` — semantic doc search; if the query doesn't match indexed docs it falls back to the repo's full README.
+- `fetch_generic_documentation({owner, repo})` — full docs dump for a repo.
+- `fetch_generic_url_content({url})` — fetch a specific absolute URL (e.g. a gitmcp.io page) respecting robots.txt.
+- Verified working for: `usetrmnl/trmnl-liquid`, `usetrmnl/trmnl-framework`, `Shopify/liquid`, `usetrmnl/plugins`.
+
 ## Choosing a reference source
 
 When the gitmcp.io MCP servers are not connected, the same content is reachable through three available channels. Pick based on what you need:
 
 | Channel | How to reach it | Token cost | Reach | Best for |
 | --- | --- | --- | --- | --- |
+| **GitMCP** | `connector_gitmcp_c06f.search_generic_code` / `search_generic_documentation` with `{owner, repo}` (see § Recommended MCP servers) | **Low–medium** — one call per query; code search returns matching files with URLs | Repo docs + indexed code symbols; unindexed doc queries fall back to the full README | First stop for "where is X in this repo" / "how is filter Y implemented" — the direct equivalent of the gitmcp.io servers above |
 | **Context7 (MCP-style)** | `connector_context7_da44.query_docs` with library ID `/websites/help_trmnl_en` (custom filters), `/websites/trmnl_framework` (Framework 3.x), `/websites/shopify_github_io_liquid` (core Liquid) | **Low** — 1 call, ~1,000 tokens; returns only scoped snippets for the queried concept | Indexed excerpts only; may omit private methods, edge-case branches, and full signatures | "How do I use filter X?" / "What classes exist for Y?" — quick verification of usage |
 | **GitHub raw source** | `connector_github_app.get_file_contents` on `usetrmnl/trmnl-liquid`, `usetrmnl/trmnl-framework`, `usetrmnl/plugins`, `Shopify/liquid` | **Higher** — multiple calls to navigate the tree plus whole-file dumps (e.g. `lib/trmnl/liquid/filters.rb` ≈ 1,300 tokens for one file; the Framework CSS is thousands of lines) | **Full** — entire implementation including private helpers, exact signatures, and edge cases (e.g. `random_bounds` min/max reordering) | Verifying exact behavior, finding every available filter/class, debugging why something renders unexpectedly |
 | **Web search / open_url** | `connector_web_search.open_url` on gitmcp.io, help.trmnl.com, or trmnl.com/framework | **Variable** — depends on page size; often verbose HTML/markdown | Page-level; good for prose guides and release notes | Reading guides, changelogs, and best-practice articles |
 
-**Rule of thumb (also enforced in `AGENTS.md`):** start with Context7 for a scoped answer. Escalate to the raw GitHub source when you need the complete implementation or suspect an edge case the snippets don't cover. Use web search for guides and release notes that aren't in the indexed libraries.
+**Rule of thumb (also enforced in `AGENTS.md`):** start with GitMCP code search for repo symbols, then Context7 for a scoped usage answer. Escalate to the raw GitHub source when you need the complete implementation or suspect an edge case the snippets don't cover. Use web search for guides and release notes that aren't in the indexed libraries.

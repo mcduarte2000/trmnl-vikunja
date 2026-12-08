@@ -23,9 +23,9 @@ Before changing behavior, consult:
 - Use supported filters from `trmnl-liquid` when they solve a presentation problem.
 - Follow TRMNL Framework 3.3 classes and conventions.
 - **Before implementing any change that uses a Liquid filter, a Framework 3.3 class, or a TRMNL runtime behavior, verify it against the upstream sources first:**
-  - `usetrmnl/trmnl-liquid` — actual filter implementations (via Context7 `/websites/help_trmnl_en`, or raw source via the GitHub connector on `usetrmnl/trmnl-liquid`).
-  - `usetrmnl/trmnl-framework` — actual CSS class definitions and component markup (via Context7 `/websites/trmnl_framework`, or raw source via the GitHub connector on `usetrmnl/trmnl-framework`).
-  - Prefer Context7 for a quick scoped answer (token-efficient); escalate to the raw GitHub source when you need the full implementation, exact signatures, or edge-case behavior.
+  - `usetrmnl/trmnl-liquid` — actual filter implementations (GitMCP `connector_gitmcp_c06f` code search, Context7 `/websites/help_trmnl_en`, or raw source via the GitHub connector).
+  - `usetrmnl/trmnl-framework` — actual CSS class definitions and component markup (GitMCP, Context7 `/websites/trmnl_framework`, or raw source via the GitHub connector).
+  - Prefer GitMCP/Context7 for a quick scoped answer (token-efficient); escalate to the raw GitHub source when you need the full implementation, exact signatures, or edge-case behavior.
   - See `docs/trmnlp-reference.md` § "Choosing a reference source" for a token/reach comparison.
 - Keep API access, network errors, filtering, sorting, and normalization in `src/transform.js`.
 - Keep presentation and layout decisions in the Liquid templates.
